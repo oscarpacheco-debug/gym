@@ -1059,7 +1059,7 @@ function backFromPre(){
 function getSessionExercises(){
   // New format: exercises are objects {id, required, seriesRange...}
   const sess=SESSIONS[currentSession];
-  const baseIds=sessionExOrder[currentSession]||(sess.exercises.map(e=>e.id||e));
+  const baseIds=(sessionExOrder[currentSession]||sess.exercises).map(e=>(e&&e.id)||e);
   ensureAltDefs();
   return baseIds.map(id=>{const a=altExercises[id];return (a&&EXERCISES[a])?a:id;}).filter(id=>EXERCISES[id]);
 }
@@ -1431,7 +1431,7 @@ function startRestTimerWithPicker(secs,nextExId,allExIds,nextIdx){
 
 function pickNextEx(idx){
   // Reorder session so this exercise comes next
-  const order=sessionExOrder[currentSession]||[...SESSIONS[currentSession].exercises];
+  const order=sessionExOrder[currentSession]||SESSIONS[currentSession].exercises.map(e=>e.id||e);
   sessionExOrder[currentSession]=[...order];
   // Swap curExIdx position with idx
   const arr=sessionExOrder[currentSession];

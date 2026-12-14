@@ -255,6 +255,7 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
     <div class="ey">Entrena</div>
     <div class="ttl">¿Qué toca hoy?</div>
     <div class="sub mt10">Elige tu sesión y empieza.</div>
+    <div id="resume-banner" class="mt16"></div>
     <div class="session-grid mt16" id="session-grid"></div>
   </div>
   <div class="w-active" id="w-active">
@@ -262,6 +263,7 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
     <div id="w-scroll" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch">
       <!-- PRE-SESSION -->
       <div id="pre-session" style="padding:20px 16px">
+        <button onclick="backFromPre()" style="background:none;border:none;color:var(--amber);font-size:14px;font-weight:700;padding:0 0 12px;cursor:pointer">← Volver</button>
         <div class="ey">Hoy</div>
         <div class="ttl" id="pre-title">—</div>
         <div class="sub mt10" id="pre-sub">—</div>
@@ -290,12 +292,13 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
           <div class="muscle-bars" id="muscle-bars"></div>
         </div>
         <div class="weight-zone">
-          <div class="w-label">Peso de hoy</div>
+          <div class="w-label" id="w-label">Peso de hoy</div>
           <div class="weight-selector">
             <button class="w-btn" onclick="adjustWeight(-2.5)">−</button>
             <div class="w-val"><span id="weight-val">20</span> <span class="w-unit">kg</span></div>
             <button class="w-btn" onclick="adjustWeight(2.5)">+</button>
           </div>
+          <div id="w-base-info" style="font-size:12px;margin-top:8px;text-align:center;line-height:1.5"></div>
         </div>
         <div class="series-zone">
           <div class="s-label">Series</div>
@@ -406,10 +409,12 @@ html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSys
 </div>
 <div class="modal-bg" id="quit-modal">
   <div class="modal">
-    <div class="modal-ttl">¿Terminar sesión?</div>
-    <div class="modal-sub">La sesión no se guardará.</div>
+    <div class="modal-ttl">Salir del entreno</div>
+    <div class="modal-sub">No pierdes nada: tu progreso ya está guardado como borrador.</div>
     <div class="modal-btns">
-      <button class="mbtn" style="background:var(--red);color:white" onclick="confirmQuit()">Sí, salir</button>
+      <button class="mbtn primary" onclick="saveDraftAndExit()">💾 Guardar y salir (seguir luego)</button>
+      <button class="mbtn neutral" onclick="finishEarly()">✅ Terminar y guardar lo hecho</button>
+      <button class="mbtn" style="background:var(--red);color:white" onclick="discardSession()">🗑 Descartar sesión</button>
       <button class="mbtn neutral" onclick="hideModal('quit-modal')">Seguir entrenando</button>
     </div>
   </div>
@@ -524,6 +529,20 @@ const EXERCISES={
   leg_ext:{id:'leg_ext',name:'Leg Extension',emoji:'🦵',startWeight:20,muscles:[{name:'Cuádriceps',pct:95,color:'#F5A623'},{name:'Recto femoral',pct:80,color:'#3B82F6'}],tip:'Rodillo justo encima del tobillo. Sube hasta casi estirar la rodilla (no bloquees). Aguanta 1 segundo arriba. Baja muy controlado.',alts:['Hack Squat','Terminal Knee Extension']},
   hip_thrust:{id:'hip_thrust',name:'Hip Thrust / Glute Drive',emoji:'🍑',startWeight:20,muscles:[{name:'Glúteos',pct:95,color:'#F5A623'},{name:'Isquiotibiales',pct:45,color:'#3B82F6'},{name:'Core',pct:30,color:'#4ADE80'}],tip:'Espalda apoyada en el banco a la altura de los omóplatos. Empuja con los talones. Aprieta el glúteo arriba y aguanta 1 segundo. Baja sin tocar el suelo.',alts:['Glute Bridge Machine','Smith Machine Hip Thrust']},
   side_plank:{id:'side_plank',name:'Side Plank',emoji:'↔️',startWeight:0,isTime:true,startTime:30,muscles:[{name:'Oblicuos',pct:90,color:'#F5A623'},{name:'Core lateral',pct:80,color:'#3B82F6'},{name:'Glúteo medio',pct:35,color:'#4ADE80'}],tip:'Codo bajo el hombro. Cadera arriba, cuerpo en línea recta lateral. No dejes caer la cadera. 30 segundos cada lado.',alts:['Copenhagen Plank','Pallof Press']},
+  // Glute / isolación
+  rear_kick:{id:'rear_kick',name:'Glute Kickback (Machine)',emoji:'🍑',startWeight:15,muscles:[{name:'Glúteos',pct:95,color:'#F5A623'},{name:'Isquiotibiales',pct:30,color:'#3B82F6'}],tip:'Mantén el core activo y la cadera estable. Empuja con el talón hacia atrás y arriba. Aprieta el glúteo al final del movimiento. No arquees la espalda lumbar.',alts:['Cable Kickback','Hip Thrust']},
+  hip_abduction:{id:'hip_abduction',name:'Hip Abduction (Machine)',emoji:'🦵',startWeight:30,muscles:[{name:'Glúteo medio',pct:90,color:'#F5A623'},{name:'Glúteo mayor',pct:40,color:'#3B82F6'}],tip:'Empuja hacia fuera de forma controlada. No uses inercia. Baja lento en 3 segundos. Muy útil para estabilidad de cadera.',alts:['Cable Abduction','Lateral Band Walk']},
+  hip_adduction:{id:'hip_adduction',name:'Hip Adduction (Machine)',emoji:'🦵',startWeight:30,muscles:[{name:'Aductores',pct:90,color:'#F5A623'},{name:'Isquiotibiales',pct:20,color:'#3B82F6'}],tip:'Cierra las piernas de forma controlada. Mantén la espalda pegada al respaldo. No uses momentum.',alts:['Cable Adduction']},
+  glute_drive:{id:'glute_drive',name:'Glute Drive (Machine)',emoji:'🍑',startWeight:20,muscles:[{name:'Glúteos',pct:95,color:'#F5A623'},{name:'Isquiotibiales',pct:40,color:'#3B82F6'},{name:'Core',pct:25,color:'#4ADE80'}],tip:'Equivalente al Hip Thrust pero en máquina. Empuja con los talones, aprieta el glúteo arriba y aguanta 1 segundo. La máquina Glute Drive de Technogym está diseñada para esto.',alts:['Hip Thrust','Smith Machine Hip Thrust']},
+  // Shoulder isolation
+  delta_machine:{id:'delta_machine',name:'Delta Machine (Lateral)',emoji:'🙌',startWeight:10,muscles:[{name:'Hombro lateral',pct:90,color:'#F5A623'},{name:'Trapecios',pct:25,color:'#A78BFA'}],tip:'Codos a la altura del hombro, ligeramente flexionados. Empuja con el codo, no con la mano. Baja controlado. La máquina Delta de Technogym es perfecta para aislar el deltoides lateral.',alts:['Lateral Raises','Cable Lateral Raise']},
+  rear_delt:{id:'rear_delt',name:'Rear Delt Machine',emoji:'🔙',startWeight:10,muscles:[{name:'Hombro posterior',pct:90,color:'#F5A623'},{name:'Romboides',pct:50,color:'#3B82F6'},{name:'Trapecios',pct:30,color:'#A78BFA'}],tip:'Brazos casi rectos, codos ligeramente flexionados. Abre hacia atrás apretando los omóplatos. No uses las manos — el movimiento lo hacen los codos.',alts:['Face Pull','Reverse Fly']},
+  // Upper extras
+  assisted_pullup:{id:'assisted_pullup',name:'Assisted Pull-Up',emoji:'💪',startWeight:20,muscles:[{name:'Espalda',pct:85,color:'#F5A623'},{name:'Bíceps',pct:60,color:'#3B82F6'},{name:'Core',pct:20,color:'#4ADE80'}],tip:'Cuanta más asistencia, más fácil. Tira hacia el pecho, no hacia la barbilla. Baja controlado hasta estirar los brazos completamente.',alts:['Vertical Traction','Lat Pulldown']},
+  face_pull:{id:'face_pull',name:'Face Pull (Cable)',emoji:'🎯',startWeight:10,muscles:[{name:'Hombro posterior',pct:85,color:'#F5A623'},{name:'Romboides',pct:60,color:'#3B82F6'},{name:'Manguito rotador',pct:50,color:'#A78BFA'}],tip:'Agarre por encima de la cabeza. Tira hacia la cara separando las manos. Codos hacia arriba y afuera. Excelente para salud del hombro.',alts:['Rear Delt Machine','Band Pull-Apart']},
+  chest_fly:{id:'chest_fly',name:'Chest Fly (Machine)',emoji:'🏋️',startWeight:20,muscles:[{name:'Pecho',pct:90,color:'#F5A623'},{name:'Hombro anterior',pct:30,color:'#A78BFA'}],tip:'Abre los brazos hasta sentir estiramiento en el pecho. No abras demasiado. Cierra apretando el pecho, no los brazos.',alts:['Cable Fly','Chest Press']},
+  // Core extras
+  ab_crunch_machine:{id:'ab_crunch_machine',name:'Ab Crunch (Machine)',emoji:'🧘',startWeight:20,muscles:[{name:'Abdomen',pct:90,color:'#F5A623'},{name:'Core',pct:70,color:'#3B82F6'}],tip:'Contrae el abdomen antes de empujar. No uses el cuello ni los brazos. Movimiento corto y controlado — no hace falta bajar del todo.',alts:['Plank','Cable Crunch']},
   // NEW exercises
   lateral_raises:{id:'lateral_raises',name:'Lateral Raises',emoji:'🙌',startWeight:5,muscles:[{name:'Hombro lateral',pct:90,color:'#F5A623'},{name:'Trapecios',pct:20,color:'#A78BFA'}],tip:'Peso ligero, control total. Sube los brazos hasta la altura del hombro (no más arriba). Codos ligeramente flexionados. Baja lento en 3 seg. No balancees el tronco.',alts:['Elevaciones laterales en polea','Máquina de deltoides'],minReps:12,maxReps:15},
   bicep_curl:{id:'bicep_curl',name:'Bicep Curl (Cable)',emoji:'💪',startWeight:10,muscles:[{name:'Bíceps',pct:90,color:'#F5A623'},{name:'Braquial',pct:40,color:'#3B82F6'}],tip:'Agarra la barra con agarre supino. Codos fijos al costado — no los muevas. Sube controlado, baja lento. Mantén tensión en todo el rango.',alts:['Máquina de bíceps','Curl con mancuernas']},
@@ -616,16 +635,74 @@ let altExercises={};// overrides for this session
 let sessionExOrder={};// custom order for this session [exIds]
 let reorderDragIdx=null;
 let skippedExercises={};// {exId: date} — exercises skipped last session
+let machineBase=load('gg_base')||{};// {exId: kg} peso base propio de la máquina (por defecto 0)
+const HAS_BASE=['hack_squat','hip_thrust','glute_drive','calf_raise'];// máquinas que suelen traer peso base
+function origId(id){return String(id).replace(/_alt$/,'');}
+function getBase(exId){const b=machineBase[origId(exId)];return typeof b==='number'&&b>0?b:0;}
+function totalWeight(exId,w){return (w||0)+getBase(exId);}
+function editBase(){
+  const exId=getSessionExercises()[curExIdx];if(!exId)return;
+  const ex=EXERCISES[exId];if(!ex||ex.isTime)return;
+  const cur=getBase(exId);
+  const v=prompt(`Peso base de ${ex.name} en kg (lo que pesa la máquina sin añadir discos).\nPon 0 si no tiene.`,cur);
+  if(v===null)return;
+  const n=parseFloat(String(v).replace(',','.'));
+  if(isNaN(n)||n<0||n>500){alert('Número no válido');return;}
+  machineBase[origId(exId)]=n;
+  save('gg_base',machineBase);
+  renderWeightZone(exId);
+  autosaveProgress();
+}
+function renderWeightZone(exId){
+  const ex=EXERCISES[exId];
+  const lbl=document.getElementById('w-label');
+  const info=document.getElementById('w-base-info');
+  if(!lbl||!info)return;
+  if(ex.isTime){lbl.textContent='Peso de hoy';info.innerHTML='';return;}
+  const b=getBase(exId);
+  const flagged=HAS_BASE.includes(origId(exId));
+  const w=currentWeights[exId]||0;
+  if(b>0){
+    lbl.textContent='Peso AÑADIDO (solo discos)';
+    info.innerHTML=`<span style="color:var(--amber);font-weight:700">Total real: ${totalWeight(exId,w)} kg</span> <span style="color:var(--muted)">(${w} añadido + ${b} base)</span> · <a onclick="editBase()" style="color:var(--blue);cursor:pointer;text-decoration:underline">cambiar base</a>`;
+  }else if(flagged&&machineBase[origId(exId)]===undefined){
+    lbl.textContent='Peso de hoy (¿añadido o total?)';
+    info.innerHTML=`<span style="color:var(--amber)">Esta máquina suele tener peso base.</span> <a onclick="editBase()" style="color:var(--blue);cursor:pointer;text-decoration:underline">Indicar peso base</a>`;
+  }else{
+    lbl.textContent='Peso de hoy';
+    info.innerHTML=`<a onclick="editBase()" style="color:var(--muted);cursor:pointer;text-decoration:underline">¿La máquina tiene peso base? Indicar</a>`;
+  }
+}
 
 // Autosave: save in-progress state every serie so closing app doesn't lose data
 function autosaveProgress(){
+  // Guarda el borrador tras CUALQUIER cambio. Solo si hay una sesión activa (ya empezada).
+  if(!currentSession||!sessionStartTime||sessionFinished)return;
   try{
+    const altDefs={};
+    Object.values(altExercises).forEach(id=>{if(EXERCISES[id])altDefs[id]={name:EXERCISES[id].name};});
     localStorage.setItem('gg_inprogress',JSON.stringify({
       session:currentSession,curExIdx,currentWeights,currentSets,
-      altExercises,sessionExOrder,sessionStartTime,ts:Date.now()
+      altExercises,altDefs,sessionExOrder,sessionStartTime,ts:Date.now()
     }));
   }catch{}
 }
+let sessionFinished=false;
+let restDelayTimeout=null;
+// Garantiza que los ejercicios alternativos (_alt) existen en EXERCISES (p.ej. tras restaurar)
+function ensureAltDefs(defs){
+  Object.entries(altExercises||{}).forEach(([orig,altId])=>{
+    if(EXERCISES[altId])return;
+    const base=EXERCISES[orig];
+    if(!base){delete altExercises[orig];return;}
+    const nm=(defs&&defs[altId]&&defs[altId].name)||base.name;
+    EXERCISES[altId]={...base,name:nm,id:altId};
+  });
+}
+window.addEventListener('pagehide',()=>autosaveProgress());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')autosaveProgress();});
+window.addEventListener('beforeunload',()=>autosaveProgress());
+setInterval(()=>autosaveProgress(),15000);
 function clearAutosave(){try{localStorage.removeItem('gg_inprogress');}catch{}}
 function loadAutosave(){try{return JSON.parse(localStorage.getItem('gg_inprogress'));}catch{return null;}}
 let openExCard=null;
@@ -770,7 +847,7 @@ function renderDashboard(){
       <div class="nw-ex-goal" style="${autoUp?'color:var(--green)':''}">${autoUp?`⬆️ ${sugW}kg`:target}</div>
     </div>`;
   }).join('');
-  document.getElementById('nw-area').innerHTML=`
+  document.getElementById('nw-area').innerHTML=resumeBannerHTML()+`
     <div class="nw-card">
       <div class="nw-header">
         <div>
@@ -797,6 +874,54 @@ function renderDashboard(){
       document.getElementById('bw-trend').textContent='Primer registro';
     }
   }
+}
+
+function resumeBannerHTML(){
+  const d=loadAutosave();
+  if(!d||!d.session||!SESSIONS[d.session]||currentSession)return'';
+  const sets=Object.values(d.currentSets||{}).reduce((a,arr)=>a+(arr||[]).filter(Boolean).length,0);
+  const when=new Date(d.ts).toLocaleString('es-ES',{weekday:'short',hour:'2-digit',minute:'2-digit'});
+  return`<div style="background:var(--amber-bg);border:1.5px solid var(--amber);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px">
+    <div style="font-size:13px;font-weight:700;color:var(--amber)">⏸ Sesión sin terminar · ${SESSIONS[d.session].emoji} ${SESSIONS[d.session].name}</div>
+    <div style="font-size:12px;color:var(--muted);margin:4px 0 10px">${sets} series registradas · guardado ${when}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="mbtn primary" style="flex:1;min-width:120px" onclick="resumeSession()">Continuar →</button>
+      <button class="mbtn neutral" onclick="saveDraftAsSession()">Guardar como hecha</button>
+      <button class="mbtn neutral" onclick="discardDraft()">Descartar</button>
+    </div></div>`;
+}
+function resumeSession(){
+  const d=loadAutosave();
+  if(!d||!SESSIONS[d.session]){clearAutosave();renderDashboard();return;}
+  currentSession=d.session;
+  curExIdx=d.curExIdx||0;
+  currentWeights=d.currentWeights||{};
+  currentSets=d.currentSets||{};
+  altExercises=d.altExercises||{};
+  sessionExOrder=d.sessionExOrder||{};
+  sessionStartTime=d.sessionStartTime||Date.now();
+  sessionFinished=false;
+  ensureAltDefs(d.altDefs);
+  document.getElementById('tabbar').style.display='none';
+  document.getElementById('w-idle').style.display='none';
+  document.getElementById('w-active').classList.add('show');
+  document.getElementById('pre-session').style.display='none';
+  document.getElementById('ex-body').style.display='flex';
+  document.getElementById('w-ctrl').style.display='flex';
+  document.getElementById('done-scr').classList.remove('show');
+  switchTab('entrena',document.querySelectorAll('.tb')[1]);
+  renderCurrentExercise();
+}
+function saveDraftAsSession(){
+  const d=loadAutosave();if(!d)return;
+  resumeSession();
+  const any=Object.values(currentSets).some(arr=>(arr||[]).some(Boolean));
+  if(!any){alert('El borrador no tiene series registradas.');return;}
+  endWorkout();
+}
+function discardDraft(){
+  if(!confirm('¿Descartar la sesión sin terminar? Se perderán sus series (el historial no se toca).'))return;
+  clearAutosave();renderDashboard();renderSessionGrid();
 }
 
 function calcStreak(){
@@ -829,6 +954,8 @@ function saveBodyWeight(){
 // ─── SESSION PICKER ───────────────────────────────────────────────────────────
 function renderSessionGrid(){
   const suggested=getSuggestedSession();
+  const rb=document.getElementById('resume-banner');
+  if(rb)rb.innerHTML=resumeBannerHTML();
   document.getElementById('session-grid').innerHTML=Object.entries(SESSIONS).map(([key,s])=>`
     <div class="session-card ${key===suggested?'':''}">
       <span class="session-icon">${s.emoji}</span>
@@ -842,16 +969,26 @@ function renderSessionGrid(){
   // add click listeners after render
   document.querySelectorAll('.session-card').forEach((card,i)=>{
     const key=Object.keys(SESSIONS)[i];
-    card.onclick=()=>startSession(key);
+    card.onclick=()=>{preReturnTab=1;startSession(key);};
   });
 }
 
 function quickStart(type){
+  preReturnTab=0;
   switchTab('entrena',document.querySelectorAll('.tb')[1]);
   startSession(type);
 }
 
+let preReturnTab=0;
+function hasDraft(){const d=loadAutosave();return !!(d&&d.session&&SESSIONS[d.session]);}
 function startSession(type){
+  if(!currentSession&&hasDraft()){
+    const d=loadAutosave();
+    if(!confirm(`Tienes una sesión de ${SESSIONS[d.session].name} sin terminar. Pulsa ACEPTAR para descartarla y empezar esta nueva, o CANCELAR para conservarla (puedes continuarla desde Inicio).`))return;
+    clearAutosave();
+  }
+  sessionFinished=false;
+  sessionStartTime=null;
   currentSession=type;
   altExercises={};
   sessionExOrder={};
@@ -871,7 +1008,7 @@ function startSession(type){
   document.getElementById('pre-title').textContent=sess.emoji+' '+sess.name;
   document.getElementById('pre-sub').textContent=`🔥 Calentamiento: ${sess.warmup}`;
   const lastSess=gymSessions.filter(s=>s.type===type).pop();
-  const currentOrder=sessionExOrder[type]||SESSIONS[type].exercises;
+  const currentOrder=sessionExOrder[type]||SESSIONS[type].exercises.map(e=>e.id||e);
   document.getElementById('pre-list').innerHTML=`
     <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
       <button onclick="showReorderModal()" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:6px 12px;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer">⇅ Reordenar</button>
@@ -893,11 +1030,29 @@ function startSession(type){
 
 function beginSession(){
   sessionStartTime=Date.now();
+  sessionFinished=false;
   curExIdx=0;
   document.getElementById('pre-session').style.display='none';
   document.getElementById('ex-body').style.display='flex';
   document.getElementById('w-ctrl').style.display='flex';
   renderCurrentExercise();
+  autosaveProgress();
+}
+
+// Volver atrás desde la pantalla previa (no guarda nada, no hay sesión empezada)
+function backFromPre(){
+  if(sessionStartTime)return;
+  currentSession=null;altExercises={};sessionExOrder={};currentWeights={};currentSets={};
+  document.getElementById('pre-session').style.display='none';
+  document.getElementById('ex-body').style.display='none';
+  document.getElementById('w-active').classList.remove('show');
+  document.getElementById('w-idle').style.display='block';
+  document.getElementById('tabbar').style.display='flex';
+  const tabs=document.querySelectorAll('.tb');
+  const t=tabs[preReturnTab]||tabs[0];
+  const name=['dashboard','entrena','progreso','stats','guia'][preReturnTab]||'inicio';
+  if(document.getElementById('panel-'+name))switchTab(name,t);
+  renderSessionGrid();renderDashboard();
 }
 
 // ─── WORKOUT ENGINE ───────────────────────────────────────────────────────────
@@ -905,7 +1060,8 @@ function getSessionExercises(){
   // New format: exercises are objects {id, required, seriesRange...}
   const sess=SESSIONS[currentSession];
   const baseIds=sessionExOrder[currentSession]||(sess.exercises.map(e=>e.id||e));
-  return baseIds.map(id=>altExercises[id]||id);
+  ensureAltDefs();
+  return baseIds.map(id=>{const a=altExercises[id];return (a&&EXERCISES[a])?a:id;}).filter(id=>EXERCISES[id]);
 }
 function getSessionExConfig(exId){
   const sess=SESSIONS[currentSession];
@@ -913,13 +1069,19 @@ function getSessionExConfig(exId){
   return cfg||{id:exId,required:false,seriesRange:[3,3],repsRange:[8,12]};
 }
 
-function renderCurrentExercise(){
+function renderCurrentExerciseInner(){
+  clearInterval(timerInterval);clearTimeout(restDelayTimeout);clearInterval(plankTimerInterval);restEndTime=null;
   isResting=false;
   document.getElementById('rest-scr').classList.remove('show');
   document.getElementById('done-scr').classList.remove('show');
   const exIds=getSessionExercises();
+  if(!exIds.length)return;
+  if(!(curExIdx>=0))curExIdx=0;
+  if(curExIdx>=exIds.length)curExIdx=exIds.length-1;
   const exId=exIds[curExIdx];
   const ex=EXERCISES[exId];
+  // nombre y contador PRIMERO, para que nunca se desincronicen de la barra
+  document.getElementById('ex-nm').textContent=ex.name;
   document.getElementById('prog-fill').style.width=((curExIdx/exIds.length)*100)+'%';
   const cfg=getSessionExConfig(exId);
   const seriesLabel=cfg.seriesRange?`${cfg.seriesRange[0]}${cfg.seriesRange[0]!==cfg.seriesRange[1]?'–'+cfg.seriesRange[1]:''} series`:'3 series';
@@ -972,6 +1134,7 @@ function renderCurrentExercise(){
     currentWeights[exId]=persisted||getSuggestedWeight(exId)||getCurrentWeight(exId);
   }
   document.getElementById('weight-val').textContent=currentWeights[exId];
+  renderWeightZone(exId);
   // muscle bars
   document.getElementById('muscle-bars').innerHTML=ex.muscles.map(m=>`
     <div class="muscle-row">
@@ -982,6 +1145,22 @@ function renderCurrentExercise(){
   // series
   if(!currentSets[exId])currentSets[exId]=[null,null,null];
   renderSeriesList(exId);
+  autosaveProgress();
+}
+
+function renderCurrentExercise(){
+  try{renderCurrentExerciseInner();}
+  catch(err){
+    console.error('render error',err);
+    // Recuperación: reconstruye el estado mínimo y reintenta una vez
+    try{
+      ensureAltDefs();
+      const ids=getSessionExercises();
+      if(curExIdx>=ids.length)curExIdx=Math.max(0,ids.length-1);
+      ids.forEach(id=>{if(!currentSets[id])currentSets[id]=[null,null,null];if(currentWeights[id]==null)currentWeights[id]=getCurrentWeight(id);});
+      renderCurrentExerciseInner();
+    }catch(err2){console.error(err2);alert('Se produjo un error al mostrar el ejercicio, pero tu progreso está guardado. Pulsa Salir → "Guardar y salir" y vuelve a abrir.');}
+  }
 }
 
 function renderSeriesList(exId){
@@ -1026,6 +1205,8 @@ function adjustWeight(delta){
   // Snap to nearest 2.5kg to avoid floating point issues
   currentWeights[exId]=Math.max(0,Math.round(raw/2.5)*2.5);
   document.getElementById('weight-val').textContent=currentWeights[exId];
+  renderWeightZone(exId);
+  autosaveProgress();
 }
 
 function selectReps(serieIdx,reps){
@@ -1035,13 +1216,16 @@ function selectReps(serieIdx,reps){
   currentSets[exId][serieIdx]={reps,rpe:existingRpe};
   // Auto-complete serie when reps are tapped (don't require button press)
   renderSeriesList(exId);
+  autosaveProgress();
   const allDone=currentSets[exId].every(s=>s!==null&&s.reps!==null);
   if(!allDone){
     const ex2=EXERCISES[exId];
     const restSecs=BIG_MUSCLES.includes(ex2.muscles[0]?.name)?120:90;
     // Small delay so user sees selection before rest starts
-    setTimeout(()=>{
-      if(currentSets[exId][serieIdx]?.reps===reps)startRestTimer(restSecs);
+    clearTimeout(restDelayTimeout);
+    restDelayTimeout=setTimeout(()=>{
+      // solo si seguimos en el mismo ejercicio
+      if(getSessionExercises()[curExIdx]===exId&&currentSets[exId][serieIdx]?.reps===reps)startRestTimer(restSecs);
     },600);
   }
 }
@@ -1051,6 +1235,7 @@ function selectRpe(serieIdx,rpe){
   if(!currentSets[exId][serieIdx])currentSets[exId][serieIdx]={reps:10,rpe:1};
   currentSets[exId][serieIdx].rpe=rpe;
   renderSeriesList(exId);
+  autosaveProgress();
 }
 
 function completeSerie(idx){
@@ -1081,7 +1266,8 @@ function startPlankTimer(serieIdx,totalSecs){
       clearInterval(plankTimerInterval);
       // Mark as done
       currentSets[exId][serieIdx]={reps:totalSecs,rpe:1};
-      renderSeriesList(exId);
+      autosaveProgress();
+      if(getSessionExercises()[curExIdx]===exId)renderSeriesList(exId);
       const allDone=currentSets[exId].every(s=>s!==null);
       if(!allDone)startRestTimer(90);
     }
@@ -1093,11 +1279,15 @@ function completeCurrentExercise(){
   const exId=exIds[curExIdx];
   const ex=EXERCISES[exId];
   clearInterval(plankTimerInterval);
-  // Fill null sets for current exercise only
-  currentSets[exId]=currentSets[exId].map(s=>s||{reps:ex.isTime?ex.startTime:10,rpe:1});
+  // NO inventamos series: solo cuentan las que marcaste de verdad.
+  const realCount=(currentSets[exId]||[]).filter(Boolean).length;
+  if(!realCount){
+    if(!confirm('No has marcado ninguna serie en este ejercicio. ¿Pasar al siguiente sin registrarlo?'))return;
+  }
+  autosaveProgress();
 
   // RPE suggestion
-  if(!ex.isTime){
+  if(!ex.isTime&&realCount){
     const sets=currentSets[exId].filter(Boolean);
     const avgRpe=sets.reduce((a,s)=>a+(s.rpe||1),0)/sets.length;
     const allReps=sets.map(s=>s.reps);
@@ -1115,6 +1305,7 @@ function completeCurrentExercise(){
   }
 
   curExIdx++;
+  autosaveProgress();
   if(curExIdx>=exIds.length){endWorkout();return;}
 
   // Show smart next picker during rest
@@ -1181,6 +1372,7 @@ function skipCurrentExercise(){
   skippedExercises[exId]=today();
   save('gg_skipped',skippedExercises);
   curExIdx++;
+  autosaveProgress();
   if(curExIdx>=exIds.length){endWorkout();return;}
   renderCurrentExercise();
 }
@@ -1252,6 +1444,7 @@ function pickNextEx(idx){
   isResting=false;
   document.getElementById('rest-scr').classList.remove('show');
   renderCurrentExercise();
+  autosaveProgress();
 }
 
 let restEndTime=null;
@@ -1284,8 +1477,10 @@ const CIRC=490;
 function updateRestArc(s,t){document.getElementById('rring-arc').style.strokeDashoffset=CIRC-(s/t)*CIRC}
 
 function endWorkout(){
-  clearInterval(timerInterval);
-  const elapsed=Math.round((Date.now()-sessionStartTime)/1000);
+  if(sessionFinished)return;// evita guardar dos veces
+  if(!currentSession)return;
+  clearInterval(timerInterval);clearInterval(plankTimerInterval);clearTimeout(restDelayTimeout);
+  const elapsed=Math.max(0,Math.round((Date.now()-(sessionStartTime||Date.now()))/1000));
   const mins=Math.floor(elapsed/60);
   const exIds=getSessionExercises();
   let totalKg=0;
@@ -1296,12 +1491,18 @@ function endWorkout(){
     const realSets=sets.filter(Boolean);
     if(!realSets.length)return null;// skip if nothing done
     const w=currentWeights[id]||0;
-    if(!ex.isTime)totalKg+=realSets.reduce((a,s)=>a+s.reps*w,0);
-    return{id,weight:w,sets};
+    const base=ex.isTime?0:getBase(id);
+    if(!ex.isTime)totalKg+=realSets.reduce((a,s)=>a+s.reps*(w+base),0);
+    return base>0?{id,weight:w,base,sets}:{id,weight:w,sets};
   }).filter(Boolean);
-  exData.forEach(({id,weight,sets})=>{
+  if(!exData.length){
+    // nada registrado: no guardamos una sesión vacía
+    clearAutosave();leaveWorkoutUI();alert('No había series registradas, así que no se ha guardado ninguna sesión.');return;
+  }
+  sessionFinished=true;
+  exData.forEach(({id,weight,base,sets})=>{
     if(!exHistory[id])exHistory[id]=[];
-    exHistory[id].push({date:today(),weight,sets});
+    exHistory[id].push(base?{date:today(),weight,base,sets}:{date:today(),weight,sets});
     exHistory[id]=exHistory[id].slice(-50);
   });
   gymSessions.push({date:today(),type:currentSession,duration:elapsed,totalKg,exercises:exData});
@@ -1311,11 +1512,12 @@ function endWorkout(){
   getSessionExercises().forEach(id=>{if(!doneIds.has(id)){skippedExercises[id]=today();}else{delete skippedExercises[id];}});
   save('gg_skipped',skippedExercises);
   save('gg_exhist',exHistory);save('gg_sessions',gymSessions);
+  clearAutosave();// la sesión ya está guardada: el borrador no debe volver a ofrecerse
   document.getElementById('rest-scr').classList.remove('show');
   document.getElementById('w-ctrl').style.display='none';
   document.getElementById('done-scr').classList.add('show');
   // Build rich summary
-  const exSummaryRows=exData.map(({id,weight,sets})=>{
+  const exSummaryRows=exData.map(({id,weight,base,sets})=>{
     const ex=EXERCISES[id];
     const realSets=sets.filter(Boolean);
     const allReps=realSets.map(s=>s.reps);
@@ -1328,7 +1530,7 @@ function endWorkout(){
     return`<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
       <div>
         <div style="font-size:13px;font-weight:600">${ex.emoji} ${ex.name}</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:2px">${ex.isTime?allReps[0]+'s':weight+'kg'} · ${allReps.join('/')}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">${ex.isTime?allReps[0]+'s':(base?weight+'kg añadido (+'+base+' base = '+(weight+base)+' total)':weight+'kg')} · ${allReps.join('/')}</div>
       </div>
       <div style="text-align:right">
         ${got3x12?'<div style="font-size:11px;font-weight:700;color:var(--green)">✅ 3×12</div>':''}
@@ -1370,6 +1572,8 @@ function editDoneTime(){
 function finishWorkout(){
   clearAutosave();
   currentSession=null;
+  sessionStartTime=null;
+  sessionFinished=false;
   document.getElementById('tabbar').style.display='flex';
   document.getElementById('w-idle').style.display='block';
   document.getElementById('w-active').classList.remove('show');
@@ -1380,8 +1584,8 @@ function finishWorkout(){
 
 // ─── MODALS ───────────────────────────────────────────────────────────────────
 function showAltModal(){
-  const exList=SESSIONS[currentSession].exercises;
-  const origId=(exList[curExIdx]?.id||exList[curExIdx]);
+  const order=sessionExOrder[currentSession]||SESSIONS[currentSession].exercises.map(e=>e.id||e);
+  const origId=order[Math.min(curExIdx,order.length-1)];
   const ex=EXERCISES[origId];
   const isAlt=!!altExercises[origId];
   const mainMuscle=ex.muscles[0];
@@ -1413,13 +1617,44 @@ function useAlt(origId,altName){
   }
   hideModal('alt-modal');
   renderCurrentExercise();
+  autosaveProgress();
 }
 
 function showQuitModal(){document.getElementById('quit-modal').classList.add('show')}
+function saveDraftAndExit(){
+  autosaveProgress();
+  leaveWorkoutUI();
+}
+function finishEarly(){
+  hideModal('quit-modal');
+  const any=Object.values(currentSets).some(arr=>(arr||[]).some(Boolean));
+  if(!any){alert('Aún no hay ninguna serie registrada. Usa "Guardar y salir" o "Descartar".');showQuitModal();return;}
+  endWorkout();
+}
+function discardSession(){
+  if(!confirm('¿Descartar esta sesión? Se perderán las series de hoy (el historial anterior NO se toca).'))return;
+  confirmQuit();
+}
+function leaveWorkoutUI(){
+  hideModal('quit-modal');
+  clearInterval(timerInterval);clearInterval(plankTimerInterval);clearTimeout(restDelayTimeout);
+  currentSession=null;
+  sessionStartTime=null;
+  document.getElementById('tabbar').style.display='flex';
+  document.getElementById('w-idle').style.display='block';
+  document.getElementById('w-active').classList.remove('show');
+  document.getElementById('pre-session').style.display='none';
+  document.getElementById('ex-body').style.display='none';
+  document.getElementById('done-scr').classList.remove('show');
+  document.getElementById('rest-scr').classList.remove('show');
+  document.getElementById('w-ctrl').style.display='flex';
+  renderSessionGrid();renderDashboard();
+}
 function confirmQuit(){
   hideModal('quit-modal');
   clearInterval(timerInterval);
   clearInterval(plankTimerInterval);
+  clearTimeout(restDelayTimeout);
   clearAutosave();
   currentSession=null;
   sessionStartTime=null;
@@ -1489,6 +1724,7 @@ function applyReorder(){
   hideModal('reorder-modal');
   if(sessionStartTime){
     renderCurrentExercise();
+    autosaveProgress();
   }else{
     // Save order before startSession wipes it
     const savedOrder=sessionExOrder[currentSession]?[...sessionExOrder[currentSession]]:null;
@@ -1784,7 +2020,7 @@ function showExNav(){
       const prevBig=BIG_MUSCLES.includes(prevEx?.muscles[0]?.name||'');
       if(!prevBig&&!prevDone)note='⚠️ Grande — idealmente antes que '+prevEx?.name;
     }
-    return`<div onclick="${reallyDone&&!isCurrent?'':isCurrent?'hideModal(\'exnav-modal\')':'jumpToEx('+i+')'}"
+    return`<div onclick="${isCurrent?'hideModal(\'exnav-modal\')':'jumpToEx('+i+')'}"
       style="background:${isCurrent?'var(--amber-bg)':reallyDone?'rgba(74,222,128,.08)':'var(--card)'};
              border:1.5px solid ${isCurrent?'var(--amber)':reallyDone?'var(--green)':'var(--border)'};
              border-radius:var(--rsm);padding:12px 14px;cursor:pointer">
@@ -1809,6 +2045,7 @@ function jumpToEx(idx){
   // Just move — don't fill skipped exercises with fake data
   curExIdx=idx;
   renderCurrentExercise();
+  autosaveProgress();
 }
 
 // ─── EDIT / DELETE / ADD SESSIONS ────────────────────────────────────────────
@@ -1895,9 +2132,9 @@ function deleteSession(){
 function rebuildExHistory(){
   exHistory={};
   gymSessions.forEach(sess=>{
-    (sess.exercises||[]).forEach(({id,weight,sets})=>{
+    (sess.exercises||[]).forEach(({id,weight,sets,base})=>{
       if(!exHistory[id])exHistory[id]=[];
-      exHistory[id].push({date:sess.date,weight,sets});
+      exHistory[id].push(base?{date:sess.date,weight,base,sets}:{date:sess.date,weight,sets});
     });
   });
 }
@@ -1962,18 +2199,36 @@ function renderAsmExercises(){
 let asmExtraCount=0;
 function addAsmExtra(){
   asmExtraCount++;
+  const n=asmExtraCount;
   const div=document.createElement('div');
-  div.id=`asm-extra-${asmExtraCount}`;
-  div.style.cssText='display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)';
+  div.id=`asm-extra-${n}`;
+  div.style.cssText='padding:8px 0;border-bottom:1px solid var(--border)';
+  const exOptions=Object.values(EXERCISES)
+    .filter(e=>!e.id.includes('_alt'))
+    .map(e=>`<option value="${e.id}">${e.name}</option>`)
+    .join('');
   div.innerHTML=`
-    <select id="asm-extra-ex-${asmExtraCount}" style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:5px 8px">
-      ${Object.values(EXERCISES).filter(e=>!e.id.includes('_alt')).map(e=>`<option value="${e.id}">${e.name}</option>`).join('')}
-      <option value="__custom__">Otro (escribir)</option>
-    </select>
-    <input type="number" id="asm-extra-s-${asmExtraCount}" value="3" min="1" max="6" style="width:36px;padding:4px;text-align:center;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px">
-    <span style="font-size:11px;color:var(--muted)">×</span>
-    <button onclick="document.getElementById('asm-extra-${asmExtraCount}').remove()" style="background:none;border:none;color:var(--red);font-size:16px;cursor:pointer">✕</button>`;
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+      <select id="asm-extra-ex-${n}" onchange="handleExtraChange(${n})" style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:5px 8px">
+        ${exOptions}
+        <option value="__custom__">✏️ Otro (escribir nombre)</option>
+      </select>
+      <input type="number" id="asm-extra-s-${n}" value="3" min="1" max="6" style="width:36px;padding:4px;text-align:center;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px">
+      <span style="font-size:11px;color:var(--muted)">×</span>
+      <button onclick="document.getElementById('asm-extra-${n}').remove()" style="background:none;border:none;color:var(--red);font-size:18px;cursor:pointer;padding:0 4px">✕</button>
+    </div>
+    <div id="asm-extra-custom-${n}" style="display:none">
+      <input type="text" id="asm-extra-name-${n}" placeholder="Nombre del ejercicio (ej: Rear Kick)" style="width:100%;padding:6px 10px;background:var(--surface);border:1px solid var(--amber);border-radius:6px;color:var(--text);font-size:13px;margin-top:4px">
+    </div>`;
   document.getElementById('asm-extras').appendChild(div);
+}
+
+function handleExtraChange(n){
+  const sel=document.getElementById('asm-extra-ex-'+n);
+  const customDiv=document.getElementById('asm-extra-custom-'+n);
+  if(sel&&customDiv){
+    customDiv.style.display=sel.value==='__custom__'?'block':'none';
+  }
 }
 
 function saveAddSession(){
@@ -1998,13 +2253,25 @@ function saveAddSession(){
     const row=document.getElementById('asm-extra-'+k);
     if(!row)continue;
     const selEl=document.getElementById('asm-extra-ex-'+k);
-    const id=selEl?selEl.value:null;
-    if(!id||id==='__custom__')continue;
+    const rawId=selEl?selEl.value:null;
+    if(!rawId)continue;
     const seriesCount=parseInt(document.getElementById('asm-extra-s-'+k)?.value)||3;
-    const w=getSuggestedWeight(id)||getCurrentWeight(id);
-    const ex=EXERCISES[id];
-    const reps=ex?.isTime?ex.startTime:10;
-    exercises.push({id,weight:w,sets:Array.from({length:seriesCount},()=>({reps,rpe:1}))});
+    if(rawId==='__custom__'){
+      // Custom named exercise — store with a generated ID
+      const customName=document.getElementById('asm-extra-name-'+k)?.value?.trim();
+      if(!customName)continue;
+      const customId='custom_'+customName.toLowerCase().replace(/\s+/g,'_');
+      // Register in EXERCISES temporarily so it shows in history
+      if(!EXERCISES[customId]){
+        EXERCISES[customId]={id:customId,name:customName,emoji:'💪',startWeight:0,muscles:[{name:'Custom',pct:100,color:'#F5A623'}],tip:'Ejercicio personalizado.',alts:[]};
+      }
+      exercises.push({id:customId,weight:0,sets:Array.from({length:seriesCount},()=>({reps:10,rpe:1}))});
+    } else {
+      const w=getSuggestedWeight(rawId)||getCurrentWeight(rawId);
+      const ex=EXERCISES[rawId];
+      const reps=ex?.isTime?ex.startTime:10;
+      exercises.push({id:rawId,weight:w,sets:Array.from({length:seriesCount},()=>({reps,rpe:1}))});
+    }
   }
   asmExtraCount=0;
   let totalKg=0;
@@ -2117,6 +2384,7 @@ function exportBackup(){
     gg_exhist:exHistory,
     gg_sugw:suggestedWeights,
     gg_skipped:skippedExercises,
+    gg_base:machineBase,
     exported:new Date().toISOString(),
     version:'gymgym_v1'
   };
@@ -2139,6 +2407,8 @@ function importBackup(event){
       if(!data.version||!data.gg_sessions){alert('Archivo no válido o formato incorrecto.');return;}
       const count=data.gg_sessions.length;
       if(!confirm(`¿Importar backup con ${count} sesiones? Esto reemplazará los datos actuales.`))return;
+      try{localStorage.setItem('gg_pre_import_backup',JSON.stringify({gg_sessions:gymSessions,gg_exhist:exHistory,gg_sugw:suggestedWeights,gg_skipped:skippedExercises,gg_base:machineBase,ts:Date.now()}));}catch{}
+      if(data.gg_base){machineBase=data.gg_base;save('gg_base',machineBase);}
       gymSessions=data.gg_sessions||[];
       exHistory=data.gg_exhist||{};
       suggestedWeights=data.gg_sugw||{};
@@ -2159,29 +2429,7 @@ function renderSalud(){}// kept for compatibility, replaced by renderStats
 // Load persistent state
 skippedExercises=load('gg_skipped')||{};
 
-// Check for autosaved in-progress session
-const savedProgress=loadAutosave();
-if(savedProgress&&savedProgress.session&&(Date.now()-savedProgress.ts)<8*60*60*1000){
-  // Less than 8 hours old — offer to restore
-  setTimeout(()=>{
-    if(confirm(`Tienes una sesión de ${SESSIONS[savedProgress.session]?.name||savedProgress.session} guardada automáticamente (${new Date(savedProgress.ts).toLocaleTimeString()}). ¿Continuar?`)){
-      currentSession=savedProgress.session;
-      curExIdx=savedProgress.curExIdx||0;
-      currentWeights=savedProgress.currentWeights||{};
-      currentSets=savedProgress.currentSets||{};
-      altExercises=savedProgress.altExercises||{};
-      sessionExOrder=savedProgress.sessionExOrder||{};
-      sessionStartTime=savedProgress.sessionStartTime||Date.now();
-      document.getElementById('tabbar').style.display='none';
-      document.getElementById('w-active').classList.add('show');
-      document.getElementById('pre-session').style.display='none';
-      document.getElementById('ex-body').style.display='flex';
-      document.getElementById('w-ctrl').style.display='flex';
-      switchTab('entrena',document.querySelectorAll('.tb')[1]);
-      renderCurrentExercise();
-    }else{clearAutosave();}
-  },500);
-}
+// El borrador de una sesión en curso se ofrece con un banner en Inicio/Entrena (resumeBannerHTML)
 
 // Merge known sessions — only add dates not already in localStorage
 const mk3=(reps,rpe)=>Array.from({length:3},()=>({reps,rpe}));
